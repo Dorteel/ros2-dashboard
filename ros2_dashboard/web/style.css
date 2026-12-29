@@ -381,19 +381,6 @@ main {
   background: var(--background);
   border-radius: 0;
 }
-.waiting {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  text-align: center;
-  padding: 22px;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.waiting:empty {
-  display: none;
-}
 .zoom {
   position: absolute;
   right: 13px;
@@ -471,9 +458,6 @@ main {
   font-weight: 550;
   color: var(--text);
   font-variant-numeric: tabular-nums;
-}
-.rate:not(.live):before {
-  background: var(--muted);
 }
 .log-panel {
   margin-top: 27px;

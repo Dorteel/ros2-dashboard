@@ -19,31 +19,36 @@ const pair = (t) => [t.name, t.type];
 let storage,
   sensors = [],
   selected = [];
-export function initFeeds(state) {
-  sensors = state.topics.filter((t) => t.sensor);
+export function initFeeds(state, publishedSensors) {
+  sensors = publishedSensors;
   storage = 'feeds.' + state.domain + (state.demo ? '.demo' : '');
   const rank = ['Image', 'CompressedImage', 'LaserScan', 'Imu', 'PointCloud2'];
-  const score = (t) =>
-    (t.publishers.length ? 0 : 20) + (rank.includes(kind(t)) ? rank.indexOf(kind(t)) : 8);
+  const score = (t) => (rank.includes(kind(t)) ? rank.indexOf(kind(t)) : 8);
   const preferred = [...sensors].sort((a, b) => score(a) - score(b));
   const distinct = preferred.filter((t, i) => preferred.findIndex((o) => kind(o) === kind(t)) === i);
   const defaults = [...new Set([...distinct, ...preferred])].slice(0, 3).map(key);
   selected = read(storage, defaults);
 }
-export function renderFeeds() {
-  const active = selected.map((k) => sensors.find((t) => key(t) === k)).filter(Boolean);
-  const target = $('#feeds');
+// Poll selected topics even when they have no visible card. A publisher may
+// advertise a topic long before it sends its first message.
+function candidates() {
+  return selected.map((k) => sensors.find((t) => key(t) === k)).filter(Boolean);
+}
+
+function fresh(sample) {
+  return sample?.seq != null && !sample.error && sample.age < 2.5;
+}
+
+function renderFeeds(target, samples) {
+  const active = candidates().filter((t) => fresh(samples.get(key(t))));
   const signature = JSON.stringify(active.map(key));
-  if (target.dataset.feeds === signature) return;
-  target.dataset.feeds = signature;
-  target.innerHTML = active.length
-    ? active.map((t) => card(t)).join('')
-    : empty(
-        sensors.length
-          ? 'Select sensor topics in Manage feeds.'
-          : 'No sensors discovered. Use Launch to start a sensor driver on this domain.',
-      );
-  for (const [i, el] of $$('.feed', target).entries()) bind(el, active[i]);
+  if (target.dataset.feeds !== signature) {
+    target.dataset.feeds = signature;
+    $('#sensor-heading').hidden = !active.length;
+    target.innerHTML = active.map((t) => card(t)).join('');
+    for (const [i, el] of $$('.feed', target).entries()) bind(el, active[i]);
+  }
+  for (const el of $$('.feed', target)) update(el, samples.get(key(el.topic)));
 }
 
 export function manage() {
@@ -84,7 +89,7 @@ function card(t, large = false) {
   const imu = type === 'Imu';
   const image = ['Image', 'CompressedImage'].includes(type);
   const name = image && t.name.includes('front') ? 'Front camera' : label;
-  return `<article class="panel feed">
+  return `<article class="panel feed" ${large ? 'hidden' : ''}>
     <div class="feed-head row">${icon(symbol, 21)}
       <div class="grow"><h3>${esc(name)}</h3><div class="path" title="${esc(t.name)}">${esc(t.name)}</div></div>
       ${large ? '' : button('maximize-2', 'Expand ' + esc(t.name), 'data-expand')}
@@ -93,14 +98,14 @@ function card(t, large = false) {
       ${image ? '<img alt="Camera frame" hidden>' : imu || plot ? '<canvas></canvas>' : '<pre></pre>'}
       ${imu ? '<div class="legend"><span>rad/s</span><b>X</b><b>Y</b><b>Z</b></div>' : ''}
       ${plot ? `<div class="zoom">${button('plus', 'Zoom in')}${button('minus', 'Zoom out')}</div>` : ''}
-      <div class="waiting">Waiting for data…</div>
+
     </div>
-    <div class="feed-foot row"><span>${esc(t.type.replace('/msg/', '/'))}</span><span class="rate push">— Hz</span></div>
+    <div class="feed-foot row"><span>${esc(t.type.replace('/msg/', '/'))}</span><span class="rate push live"></span></div>
   </article>`;
 }
 
 function bind(el, topic) {
-  el.topic = pair(topic);
+  el.topic = topic;
   el.zoom = 1;
   const expand = $('[data-expand]', el);
   if (expand) expand.onclick = () => inspect(topic);
@@ -161,7 +166,7 @@ function paint(el, data) {
     ctx.fillStyle = ctx.strokeStyle = color('points');
     ctx.lineWidth = 0.7;
     ctx.globalAlpha = 0.07;
-    if (el.topic[1].endsWith('/LaserScan')) {
+    if (el.topic.type.endsWith('/LaserScan')) {
       data.points.forEach(([x, y], i) => {
         if (i % 4 === 0) line(cx, cy, cx + x * px, cy - y * px);
       });
@@ -227,13 +232,7 @@ function paint(el, data) {
 }
 
 function update(el, data) {
-  const note = $('.waiting', el),
-    rate = $('.rate', el);
-  note.textContent = data.error || (data.seq ? '' : 'Waiting for data…');
-  const live = data.age < 2.5;
-  rate.classList.toggle('live', live);
-  rate.textContent = data.seq ? (live ? data.hz + ' Hz' : 'Stale') : '— Hz';
-  if (!data.seq || data.error) return;
+  $('.rate', el).textContent = data.hz + ' Hz';
   el.sample = data;
   if (data.image) {
     const img = $('img', el);
@@ -246,17 +245,26 @@ function update(el, data) {
   else $('pre', el).textContent = JSON.stringify(data.message, null, 2);
 }
 async function poll() {
-  const feeds = $$(dialog.open ? 'dialog .feed' : 'main .feed').filter((el) => el.topic);
-  try {
-    if (feeds.length && !document.hidden) {
-      const samples = await api('samples', { topics: feeds.map((el) => el.topic) });
-      feeds.forEach((el, i) => {
-        if (el.isConnected) update(el, samples[i]);
-      });
+  const target = $('#feeds');
+  const inspector = $('dialog[open] .feed');
+  const topics = target ? candidates() : [];
+  if (inspector && !topics.some((t) => key(t) === key(inspector.topic))) topics.push(inspector.topic);
+  const samples = new Map();
+  if (topics.length && !document.hidden) {
+    try {
+      const results = await api('samples', { topics: topics.map(pair) });
+      topics.forEach((topic, i) => samples.set(key(topic), results[i]));
+    } catch (error) {
+      if (inspector) samples.set(key(inspector.topic), { error: error.message });
     }
-  } catch (e) {
-    feeds.forEach((el) => update(el, { error: e.message }));
   }
-  setTimeout(poll, feeds.length ? 120 : 350);
+  if (target?.isConnected) renderFeeds(target, samples);
+  if (inspector?.isConnected && dialog.open) {
+    const sample = samples.get(key(inspector.topic));
+    inspector.hidden = !fresh(sample);
+    $('#error').textContent = sample?.error || '';
+    if (!inspector.hidden) update(inspector, sample);
+  }
+  setTimeout(poll, topics.length && !document.hidden ? 120 : 350);
 }
 poll();

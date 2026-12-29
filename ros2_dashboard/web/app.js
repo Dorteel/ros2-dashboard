@@ -1,5 +1,5 @@
 import { $, $$, icon, esc, modal, dialog, pretty, api, empty, button, title } from './ui.js';
-import { initFeeds, manage, renderFeeds, inspect } from './feeds.js';
+import { initFeeds, manage, inspect } from './feeds.js';
 import { edit, interaction, goals, launch } from './controls.js';
 import './theme.js';
 
@@ -52,10 +52,10 @@ function overview() {
         ${icon('arrow-up-right', 16)}</a>`,
       )
       .join('')}</div>
-    <div class="row section-heading"><h2>Sensor feeds</h2>
+    <div id="sensor-heading" class="row section-heading" hidden><h2>Sensor feeds</h2>
       <button id="manage" class="push">${icon('settings-2', 16)} Manage feeds</button></div>
     <section id="feeds"></section>
-    <section class="panel log-panel">
+    <section class="panel log-panel" hidden>
       <div class="row log-heading"><h2>ROS logs</h2>
       <select class="push" id="level" aria-label="Log level">
         <option value="0">All levels</option><option value="10">Debug</option>
@@ -91,6 +91,7 @@ const localTime = new Intl.DateTimeFormat('en-GB', {
   fractionalSecondDigits: 3,
 });
 function renderLogs(force = false) {
+  $('.log-panel').hidden = !state.logs.length;
   if (paused && !force) return;
   const levels = { 10: 'Debug', 20: 'Info', 30: 'Warn', 40: 'Error', 50: 'Fatal' };
   const rows = state.logs.filter((r) => !logLevel || r.level === logLevel).reverse();
@@ -125,17 +126,19 @@ function browser() {
         <a href="#sensors" class="${sensorsOnly ? 'selected' : ''}">${icon('radar', 16)} Sensors</a></div>`
             : ''
         }
+        ${sensorsOnly ? '<button id="manage" hidden>Manage feeds</button>' : ''}
         <span id="results" class="push"></span>
       </div>
       <div class="table-wrap"><table><thead><tr>
         ${columns[page].map((c) => `<th>${c}</th>`).join('')}<th></th>
       </tr></thead><tbody></tbody></table></div>
     </section><div id="goals"></div>`;
+  if (sensorsOnly) $('#manage').onclick = manage;
   $('input[type=search]').oninput = renderRows;
 }
 function renderRows() {
   const q = $('input[type=search]').value.toLowerCase();
-  const items = state[page].filter(
+  const items = (page === 'topics' ? publishedTopics() : state[page]).filter(
     (t) => (!sensorsOnly || t.sensor) && JSON.stringify(Object.values(t)).toLowerCase().includes(q),
   );
   $('#results').textContent = items.length + ' ' + (sensorsOnly ? 'sensor topics' : page);
@@ -162,7 +165,10 @@ function renderRows() {
         return `<tr data-row="${i}">${cells.map((c) => `<td>${esc(c)}</td>`).join('')}
       <td><button class="link">${label}${icon('chevron-right', 15)}</button></td></tr>`;
       })
-      .join('') || '<tr><td colspan="6">' + empty('No matching ' + page + '.') + '</td></tr>';
+      .join('') ||
+    (page === 'topics' && !q
+      ? ''
+      : '<tr><td colspan="6">' + empty('No matching ' + page + '.') + '</td></tr>');
   const body = $('tbody');
   if (body.innerHTML !== html) body.innerHTML = html;
   body.onclick = (e) => {
@@ -189,6 +195,11 @@ function renderRows() {
   if (page === 'actions') goals(state.goals);
 }
 
+// Keep subscriber-only endpoints in node details, but omit them from topic views.
+function publishedTopics() {
+  return state.topics.filter((topic) => topic.publishers.length > 0);
+}
+
 function update() {
   const errors = state.nodes.filter((n) => n.parameter_error);
   $('#warning').textContent =
@@ -202,13 +213,13 @@ function update() {
     <span>Domain ${state.domain}</span>`;
   $('#launch').innerHTML =
     icon('play', 16) + 'Launch' + (state.running ? ' (' + state.running + ')' : '');
+  const topics = publishedTopics();
+  const sensors = topics.filter((t) => t.sensor);
+  initFeeds(state, sensors);
+  if (sensorsOnly) $('#manage').hidden = !sensors.length;
   if (page !== 'overview') return renderRows();
-  initFeeds(state);
-  for (const k of Object.keys(sections))
-    $('#count-' + k).textContent = (
-      k === 'sensors' ? state.topics.filter((t) => t.sensor) : state[k]
-    ).length;
-  renderFeeds();
+  const counts = { ...state, topics, sensors };
+  for (const k of Object.keys(sections)) $('#count-' + k).textContent = counts[k].length;
   renderLogs();
 }
 dialog.addEventListener('close', () => {

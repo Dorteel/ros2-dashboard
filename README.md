@@ -37,8 +37,8 @@ ros2 run ros2_dashboard dashboard
 
 ## Use the dashboard
 
-- **Overview** shows counts, selected sensor feeds and recent messages from `/rosout`. Select a count to open its tab. The dashboard hides its own node. The graph refreshes every few seconds.
-- **Sensors** opens Topics with filtering enabled. Use **Manage feeds** on Overview to display up to 12 topics or restore automatic selection. Expand a card to inspect the feed. Preferences are stored per domain in this browser.
+- **Overview** shows counts, selected sensor feeds and recent messages from `/rosout`. Select a count to open its tab. The dashboard hides its own node and omits the log panel until a log message arrives. The graph refreshes every few seconds.
+- **Sensors** opens Topics with filtering enabled. The topic list and counts exclude topics with no publishers. A sensor card appears only after a message arrives and disappears after 2.5 seconds of silence. When no cards are active, the entire feed section stays hidden. Use **Manage feeds** in the Sensors view or above active feeds to select up to 12 topics or restore automatic selection. Expand a card to inspect the feed. Preferences are stored per domain in this browser.
 - **Topics** includes publishers and subscribers. **View** opens a sampled preview. The dashboard uses best-effort, volatile subscriptions and releases unused streams after several seconds. The displayed Hz value measures receipt rate. Browser previews update at up to about 8 Hz and may omit samples. Latched-only data may require a new publication.
 - **Nodes** lists endpoints by node. **Parameters** lists values from nodes offering parameter services. To change one, enter JSON of the same type. Quote strings. The node can reject a change.
 - **Services** and **Actions** prepare editable JSON from the installed ROS interface. Review filled-in defaults before submitting. Actions show feedback and results for goals sent here. Cancellation requires server support. After a timeout, check the robot before retrying.
