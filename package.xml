@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>ros2_dashboard</name>
+  <version>0.1.0</version>
+  <description>Local ROS 2 graph, telemetry and launch dashboard</description>
+  <maintainer email="16238582+Dorteel@users.noreply.github.com">Dorteel</maintainer>
+  <license>Unspecified</license>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>rosidl_runtime_py</exec_depend>
+  <exec_depend>ros2launch</exec_depend>
+  <exec_depend>ros2run</exec_depend>
+  <exec_depend>ros2pkg</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>sensor_msgs_py</exec_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
+  <exec_depend>example_interfaces</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-pil</exec_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

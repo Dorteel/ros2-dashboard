@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ROS 2 Dashboard</title>
+    <link rel="icon" href="logo.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap bar">
+        <a href="#overview" class="brand"><span class="mark"></span>ROS 2 Dashboard</a>
+        <nav aria-label="Workspace"></nav>
+        <div class="tools">
+          <button
+            id="theme"
+            class="icon"
+            aria-label="Customize colors"
+            title="Customize colors"
+          ></button>
+          <button id="launch" class="primary"></button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="heading">
+        <h1></h1>
+        <div id="status" aria-live="polite"></div>
+      </div>
+      <div id="warning" role="alert"></div>
+      <div id="page"></div>
+    </main>
+    <dialog aria-labelledby="dialog-title">
+      <div class="row modal-head">
+        <h2 id="dialog-title"></h2>
+        <button class="icon" id="close" aria-label="Close"></button>
+      </div>
+      <div id="modal"></div>
+      <div id="error" role="alert"></div>
+    </dialog>
+    <div id="toast" role="status"></div>
+  </body>
+</html>
